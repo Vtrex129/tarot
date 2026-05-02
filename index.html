@@ -1,0 +1,1626 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, user-scalable=no"
+    />
+    <title>Tarot AR - Faster Scroll</title>
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background-color: #050505;
+        font-family: "Times New Roman", serif;
+        color: #fff;
+      }
+
+      #input-video {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0;
+        z-index: -10;
+        pointer-events: none;
+      }
+
+      #canvas-container {
+        width: 100vw;
+        height: 100vh;
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 1;
+      }
+      #ui-layer {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 2;
+        pointer-events: none;
+      }
+
+      #guide-text {
+        position: absolute;
+        width: 100%;
+        text-align: center;
+        color: #fff;
+        letter-spacing: 3px;
+        font-weight: normal;
+        text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        pointer-events: none;
+        transition: opacity 0.5s;
+        text-transform: uppercase;
+        font-size: 0.6rem;
+        bottom: 2%;
+      }
+
+      #counter {
+        position: absolute;
+        top: 30px;
+        right: 40px;
+        font-size: 1.2rem;
+        color: #fff;
+        font-weight: bold;
+        border: 1px solid rgba(255, 255, 255, 0.5);
+        padding: 5px 15px;
+        border-radius: 30px;
+        background: rgba(0, 0, 0, 0.3);
+        backdrop-filter: blur(5px);
+      }
+
+      #credit-text {
+        position: absolute;
+        color: rgba(255, 255, 255, 0.6);
+        font-family: sans-serif;
+        font-size: 0.8rem;
+        pointer-events: none;
+        z-index: 5;
+        letter-spacing: 1px;
+        text-shadow: 0 0 5px rgba(0, 0, 0, 0.5);
+        bottom: 10px;
+        right: 5px;
+      }
+
+      #loading {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: #000;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        transition: opacity 1.5s ease-out;
+        pointer-events: auto;
+      }
+      .loader-content {
+        opacity: 0.8;
+        animation: pulse 2s infinite;
+      }
+      @keyframes pulse {
+        0% {
+          opacity: 0.5;
+        }
+        50% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0.5;
+        }
+      }
+
+      #virtual-cursor {
+        position: absolute;
+        width: 30px;
+        height: 30px;
+        border: 2px solid rgba(255, 255, 255, 0.9);
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        z-index: 100;
+        display: none;
+        transition: transform 0.1s;
+        box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+      }
+      #virtual-cursor.pinching {
+        background: #fff;
+        width: 15px;
+        height: 15px;
+        border: none;
+        box-shadow:
+          0 0 20px #fff,
+          0 0 40px #fff;
+        transform: translate(-50%, -50%) scale(1.2);
+      }
+
+      #result-modal {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 80%;
+        max-width: 900px;
+        max-height: 80vh;
+        overflow-y: auto;
+        background: rgba(10, 10, 10, 0.95);
+        border: 1px solid #fff;
+        padding: 50px;
+        display: none;
+        pointer-events: auto;
+        box-shadow: 0 0 100px rgba(255, 255, 255, 0.1);
+        border-radius: 4px;
+        z-index: 20;
+      }
+      #result-modal::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      #result-modal h2 {
+        color: #fff;
+        text-align: center;
+        border-bottom: 1px solid #333;
+        padding-bottom: 20px;
+        margin-top: 0;
+        text-transform: uppercase;
+        letter-spacing: 4px;
+        font-weight: normal;
+        font-size: 1.8rem;
+      }
+
+      .reading-section {
+        margin-bottom: 40px;
+        border-bottom: 1px solid #222;
+        padding-bottom: 20px;
+      }
+      .reading-label {
+        color: #888;
+        font-size: 0.7rem;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        margin-bottom: 15px;
+        display: block;
+      }
+      .reading-body {
+        display: flex;
+        gap: 30px;
+        align-items: start;
+      }
+      .reading-img {
+        width: 100px;
+        border-radius: 4px;
+        filter: grayscale(0.2);
+        transition: filter 0.5s;
+      }
+      .reading-img:hover {
+        filter: grayscale(0);
+      }
+      .reading-content h3 {
+        margin: 0 0 10px 0;
+        color: #fff;
+        font-size: 1.5rem;
+        font-weight: normal;
+      }
+      .reading-desc {
+        color: #ccc;
+        line-height: 1.6;
+        font-size: 1rem;
+        text-align: justify;
+        font-weight: 300;
+      }
+
+      button.restart-btn {
+        display: block;
+        margin: 40px auto 0;
+        padding: 15px 50px;
+        background: transparent;
+        border: 1px solid #fff;
+        color: #fff;
+        cursor: pointer;
+        font-family: serif;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        font-size: 0.9rem;
+        transition: all 0.5s;
+      }
+      button.restart-btn:hover {
+        background: #fff;
+        color: #000;
+        box-shadow: 0 0 20px #fff;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+    </style>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js"
+      crossorigin="anonymous"
+    ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"
+      crossorigin="anonymous"
+    ></script>
+  </head>
+  <body>
+    <video id="input-video" playsinline autoplay muted></video>
+    <div id="canvas-container"></div>
+    <div id="virtual-cursor"></div>
+
+    <div id="ui-layer">
+      <div id="counter">0 / 3</div>
+      <div id="guide-text">Đưa tay lên trước Camera để bắt đầu</div>
+      <div id="credit-text">tiktok: binnanee</div>
+
+      <div id="result-modal">
+        <h2>Lời Tiên Tri</h2>
+        <div id="final-reading"></div>
+        <button class="restart-btn" onclick="location.reload()">
+          Trải Bài Mới
+        </button>
+      </div>
+    </div>
+
+    <div id="loading">
+      <div class="loader-content">
+        <div style="font-size: 2rem; color: #fff">✦</div>
+        <div
+          style="
+            font-size: 0.8rem;
+            color: #888;
+            letter-spacing: 4px;
+            margin-top: 10px;
+          "
+        >
+          LOADING...
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // --- DATA ---
+      const TAROT_DATA = [
+        /* ================= MAJOR ARCANA (ẨN CHÍNH) ================= */
+        {
+          name: "The Fool",
+          url: "https://upload.wikimedia.org/wikipedia/commons/9/90/RWS_Tarot_00_Fool.jpg",
+          arcana: "major",
+          meaning_up:
+            "Vũ trụ đang thôi thúc bạn thực hiện một bước nhảy vọt đầy tin tưởng. Đừng lo lắng về những gì chưa biết, đây là lúc để bắt đầu lại từ đầu với một tâm hồn thuần khiết và sự tự do tuyệt đối.",
+          meaning_rev:
+            "Có vẻ bạn đang hành động quá nóng vội hoặc thiếu chuẩn bị. Hãy cẩn thận để lòng nhiệt huyết không biến thành sự liều lĩnh mù quáng dẫn đến những rủi ro không đáng có.",
+        },
+        {
+          name: "The Magician",
+          url: "https://upload.wikimedia.org/wikipedia/commons/d/de/RWS_Tarot_01_Magician.jpg",
+          arcana: "major",
+          meaning_up:
+            "Bạn đang sở hữu mọi nguồn lực cần thiết để biến giấc mơ thành hiện thực. Hãy tập trung ý chí và sử dụng tài năng của mình, sức mạnh sáng tạo đang nằm trọn trong tay bạn.",
+          meaning_rev:
+            "Cảnh báo về sự thao túng hoặc sử dụng tài năng sai mục đích. Có thể bạn đang cảm thấy bế tắc dù có đủ khả năng, hoặc ai đó đang không trung thực với bạn.",
+        },
+        {
+          name: "The High Priestess",
+          url: "https://upload.wikimedia.org/wikipedia/commons/8/88/RWS_Tarot_02_High_Priestess.jpg",
+          arcana: "major",
+          meaning_up:
+            "Đây là lúc để lùi lại và lắng nghe tiếng nói nội tâm. Những bí mật và câu trả lời bạn tìm kiếm không nằm ở thế giới bên ngoài mà nằm trong trực giác linh thiêng của chính bạn.",
+          meaning_rev:
+            "Bạn đang mất kết nối với bản thân hoặc phớt lờ những linh cảm quan trọng. Đừng để những ồn ào bên ngoài làm lu mờ đi sự thông thái đang hiện hữu bên trong.",
+        },
+        {
+          name: "The Empress",
+          url: "https://upload.wikimedia.org/wikipedia/commons/d/d2/RWS_Tarot_03_Empress.jpg",
+          arcana: "major",
+          meaning_up:
+            "Năng lượng của sự nuôi dưỡng, trù phú và sáng tạo đang bao quanh bạn. Hãy mở lòng để đón nhận tình yêu và chăm sóc những hạt giống dự định, chúng đang chuẩn bị đơm hoa kết trái.",
+          meaning_rev:
+            "Sự sáng tạo đang bị tắc nghẽn hoặc bạn đang quá phụ thuộc vào cảm xúc của người khác. Hãy dành thời gian tự chăm sóc bản thân thay vì chỉ lo cho người xung quanh.",
+        },
+        {
+          name: "The Emperor",
+          url: "https://upload.wikimedia.org/wikipedia/commons/c/c3/RWS_Tarot_04_Emperor.jpg",
+          arcana: "major",
+          meaning_up:
+            "Lá bài khẳng định sức mạnh của kỷ luật và cấu trúc. Đã đến lúc bạn cần lập kế hoạch rõ ràng, thiết lập ranh giới và đóng vai trò người dẫn dắt trong cuộc đời mình.",
+          meaning_rev:
+            "Sự kiểm soát quá mức đang trở nên độc đoán, hoặc ngược lại, bạn đang thiếu đi sự kiên định cần thiết. Hãy xem xét lại cách bạn đang điều hành công việc và cuộc sống.",
+        },
+        {
+          name: "The Hierophant",
+          url: "https://upload.wikimedia.org/wikipedia/commons/8/8d/RWS_Tarot_05_Hierophant.jpg",
+          arcana: "major",
+          meaning_up:
+            "Bạn có thể tìm thấy sự bình yên trong những giá trị truyền thống, học tập hoặc sự hướng dẫn từ một người thầy. Hãy tôn trọng những quy chuẩn đang hiện hữu.",
+          meaning_rev:
+            "Đã đến lúc phá bỏ những xiềng xích của định kiến cũ kỹ. Bạn không cần phải tuân theo đám đông nếu trái tim bạn mách bảo một lối đi riêng biệt.",
+        },
+        {
+          name: "The Lovers",
+          url: "https://upload.wikimedia.org/wikipedia/commons/3/3a/RWS_Tarot_06_Lovers.jpg",
+          arcana: "major",
+          meaning_up:
+            "Một sự kết nối sâu sắc về tâm hồn đang mời gọi bạn. Đây không chỉ là tình yêu, mà còn là sự lựa chọn sống đúng với giá trị và niềm tin cốt lõi của bản thân.",
+          meaning_rev:
+            "Sự mất cân bằng trong các mối quan hệ hoặc mâu thuẫn nội tại. Bạn đang gặp khó khăn trong việc đưa ra quyết định hoặc chưa trung thực với tiếng gọi của con tim.",
+        },
+        {
+          name: "The Chariot",
+          url: "https://upload.wikimedia.org/wikipedia/commons/9/9b/RWS_Tarot_07_Chariot.jpg",
+          arcana: "major",
+          meaning_up:
+            "Sự quyết tâm và ý chí sắt đá sẽ đưa bạn đến chiến thắng. Hãy tập trung tối đa vào mục tiêu và kiểm soát những cảm xúc trái chiều để tiến về phía trước.",
+          meaning_rev:
+            "Bạn đang mất phương hướng hoặc cố gắng kiểm soát những thứ nằm ngoài tầm tay. Hãy dừng lại để điều chỉnh lại lộ trình trước khi mọi thứ vượt quá giới hạn.",
+        },
+        {
+          name: "Strength",
+          url: "https://upload.wikimedia.org/wikipedia/commons/f/f5/RWS_Tarot_08_Strength.jpg",
+          arcana: "major",
+          meaning_up:
+            "Sức mạnh thực sự không đến từ cơ bắp mà từ sự kiên nhẫn và lòng trắc ẩn. Hãy dùng sự dịu dàng để cảm hóa những góc khuất hung dữ trong tâm hồn mình.",
+          meaning_rev:
+            "Sợ hãi và thiếu tự tin đang ngăn cản bạn. Đừng để những bản năng thấp kém hoặc sự lo âu lấn át đi sức mạnh tinh thần mạnh mẽ vốn có của bạn.",
+        },
+        {
+          name: "The Hermit",
+          url: "https://upload.wikimedia.org/wikipedia/commons/4/4d/RWS_Tarot_09_Hermit.jpg",
+          arcana: "major",
+          meaning_up:
+            "Thế giới bên ngoài quá ồn ào, bạn cần một khoảng lặng để tự soi chiếu. Ánh sáng của sự thông thái sẽ xuất hiện khi bạn đủ can đảm để đối diện với chính mình trong cô độc.",
+          meaning_rev:
+            "Sự cô lập đang trở thành gánh nặng hoặc bạn đang quá ám ảnh với việc tìm kiếm sự thật mà quên mất kết nối với thực tại. Hãy quay trở lại với cộng đồng khi đã đủ thấu suốt.",
+        },
+        {
+          name: "Wheel of Fortune",
+          url: "https://upload.wikimedia.org/wikipedia/commons/3/3c/RWS_Tarot_10_Wheel_of_Fortune.jpg",
+          arcana: "major",
+          meaning_up:
+            "Bánh xe định mệnh đang quay và mang đến những thay đổi bất ngờ. Hãy sẵn sàng đón nhận vận may, vì vũ trụ đang sắp đặt mọi thứ để đưa bạn sang một trang mới.",
+          meaning_rev:
+            "Những trở ngại ngoài ý muốn hoặc cảm giác vận rủi đang đeo bám. Hãy nhớ rằng mọi chu kỳ đều có lúc lên lúc xuống, điều quan trọng là cách bạn thích nghi với nghịch cảnh.",
+        },
+        {
+          name: "Justice",
+          url: "https://upload.wikimedia.org/wikipedia/commons/e/e0/RWS_Tarot_11_Justice.jpg",
+          arcana: "major",
+          meaning_up:
+            "Mọi hành động đều có hệ quả tương xứng. Sự thật sẽ được phơi bày và sự công bằng sẽ được thực thi. Hãy hành động dựa trên lý trí và sự trung thực tuyệt đối.",
+          meaning_rev:
+            "Sự thiên vị, bất công hoặc việc trốn tránh trách nhiệm. Bạn có thể đang phải chịu đựng những phán xét sai lầm hoặc chưa sẵn sàng đối mặt với hậu quả do mình gây ra.",
+        },
+        {
+          name: "The Hanged Man",
+          url: "https://upload.wikimedia.org/wikipedia/commons/2/2b/RWS_Tarot_12_Hanged_Man.jpg",
+          arcana: "major",
+          meaning_up:
+            "Đôi khi để tiến lên, bạn phải học cách dừng lại. Hãy nhìn nhận vấn đề dưới một góc độ hoàn toàn khác và sẵn sàng hy sinh những lợi ích nhỏ trước mắt vì mục đích lớn lao hơn.",
+          meaning_rev:
+            "Bạn đang cố chấp bám víu vào những thứ không còn phù hợp hoặc cảm thấy bị bế tắc vô ích. Sự hy sinh của bạn có thể đang đi sai hướng và không mang lại kết quả.",
+        },
+        {
+          name: "Death",
+          url: "https://upload.wikimedia.org/wikipedia/commons/d/d7/RWS_Tarot_13_Death.jpg",
+          arcana: "major",
+          meaning_up:
+            "Đừng sợ hãi, đây là sự kết thúc cần thiết để một khởi đầu mới tốt đẹp hơn được sinh ra. Hãy buông bỏ những gì đã cũ để chuẩn bị cho một cuộc lột xác ngoạn mục.",
+          meaning_rev:
+            "Bạn đang kháng cự lại sự thay đổi một cách tuyệt vọng. Việc níu kéo những thứ đã chết chỉ khiến bạn đau khổ thêm, hãy học cách chấp nhận quy luật của sự chuyển giao.",
+        },
+        {
+          name: "Temperance",
+          url: "https://upload.wikimedia.org/wikipedia/commons/f/f8/RWS_Tarot_14_Temperance.jpg",
+          arcana: "major",
+          meaning_up:
+            "Chìa khóa của hạnh phúc lúc này là sự cân bằng và chừng mực. Hãy kiên nhẫn hòa trộn các yếu tố trong cuộc sống để tạo ra một sự hài hòa tuyệt vời.",
+          meaning_rev:
+            "Sự mất cân bằng, xung đột hoặc thái độ cực đoan đang làm xáo trộn cuộc sống của bạn. Bạn cần tìm lại điểm trung dung để không bị cuốn trôi bởi những cảm xúc quá đà.",
+        },
+        {
+          name: "The Devil",
+          url: "https://upload.wikimedia.org/wikipedia/commons/5/55/RWS_Tarot_15_Devil.jpg",
+          arcana: "major",
+          meaning_up:
+            "Bạn đang bị trói buộc bởi những ham muốn vật chất, những thói quen độc hại hoặc nỗi sợ hãi. Hãy nhận ra rằng chiếc xiềng xích đó thực chất rất lỏng lẻo và bạn có quyền tự do thoát ra.",
+          meaning_rev:
+            "Dấu hiệu của sự thức tỉnh. Bạn bắt đầu nhận ra những xiềng xích đang kìm hãm mình và sẵn sàng thực hiện cuộc cách mạng để giải phóng bản thân khỏi những u tối.",
+        },
+        {
+          name: "The Tower",
+          url: "https://upload.wikimedia.org/wikipedia/commons/5/53/RWS_Tarot_16_Tower.jpg",
+          arcana: "major",
+          meaning_up:
+            "Một sự sụp đổ đột ngột nhưng cần thiết để phá tan những nền tảng giả dối. Dù đau đớn, nhưng đây là cơ hội để bạn xây dựng lại mọi thứ trên một nền móng vững chắc và chân thực hơn.",
+          meaning_rev:
+            "Bạn linh cảm thấy thảm họa sắp đến và cố gắng tránh né, hoặc sự sụp đổ diễn ra âm ỉ khiến bạn mệt mỏi. Đừng cố vá víu những thứ vốn đã không còn an toàn.",
+        },
+        {
+          name: "The Star",
+          url: "https://upload.wikimedia.org/wikipedia/commons/d/db/RWS_Tarot_17_Star.jpg",
+          arcana: "major",
+          meaning_up:
+            "Sau cơn mưa trời lại sáng. Niềm hy vọng và sự chữa lành đang đến với bạn. Hãy tin tưởng vào vũ trụ, bạn đang được dẫn dắt bởi một vì sao may mắn và bình yên.",
+          meaning_rev:
+            "Cảm giác mất niềm tin và tuyệt vọng. Bạn cảm thấy mình bị bỏ rơi và không tìm thấy ánh sáng phía cuối đường hầm. Hãy nhớ rằng các vì sao vẫn ở đó, chỉ là mây mù đang che khuất chúng.",
+        },
+        {
+          name: "The Moon",
+          url: "https://upload.wikimedia.org/wikipedia/commons/7/7f/RWS_Tarot_18_Moon.jpg",
+          arcana: "major",
+          meaning_up:
+            "Mọi thứ không như những gì chúng thể hiện. Hãy cẩn thận với những ảo giác, sự lừa dối và những nỗi sợ mơ hồ từ tiềm thức. Hãy dùng trực giác để xuyên qua màn sương mù.",
+          meaning_rev:
+            "Màn đêm bắt đầu tan đi, những sự thật ẩn giấu dần được sáng tỏ. Bạn đang vượt qua những nỗi sợ vô căn cứ và bắt đầu nhìn thấy con đường thực sự dưới chân mình.",
+        },
+        {
+          name: "The Sun",
+          url: "https://upload.wikimedia.org/wikipedia/commons/1/17/RWS_Tarot_19_Sun.jpg",
+          arcana: "major",
+          meaning_up:
+            "Sự rạng rỡ, thành công và niềm vui thuần khiết đang rực cháy. Mọi dự định của bạn đều có khả năng đạt được kết quả rực rỡ dưới ánh hào quang của lá bài may mắn nhất này.",
+          meaning_rev:
+            "Niềm vui bị trì hoãn hoặc sự thành công không hoàn hảo như mong đợi. Bạn vẫn có ánh sáng, nhưng có thể bạn đang quá tự mãn hoặc thiếu đi sự chân thành để tận hưởng nó.",
+        },
+        {
+          name: "Judgement",
+          url: "https://upload.wikimedia.org/wikipedia/commons/d/dd/RWS_Tarot_20_Judgement.jpg",
+          arcana: "major",
+          meaning_up:
+            "Tiếng gọi của định mệnh đang vang lên. Đây là thời điểm để đánh giá lại cuộc đời, tha thứ cho quá khứ và bước sang một chương mới với tâm thế của một người đã thức tỉnh.",
+          meaning_rev:
+            "Bạn đang phớt lờ tiếng gọi từ tâm hồn hoặc quá khắt khe với chính mình. Sự chần chừ và nỗi sợ bị phán xét đang khiến bạn bỏ lỡ cơ hội để tái sinh một lần nữa.",
+        },
+        {
+          name: "The World",
+          url: "https://upload.wikimedia.org/wikipedia/commons/f/ff/RWS_Tarot_21_World.jpg",
+          arcana: "major",
+          meaning_up:
+            "Chúc mừng bạn, một chu kỳ đã hoàn tất với sự viên mãn tuyệt đối. Bạn đã đạt được sự thống nhất giữa tâm hồn và hành động, thế giới đang mở rộng vòng tay đón chào bạn.",
+          meaning_rev:
+            "Bạn đã gần chạm tay đến đích nhưng vẫn còn thiếu một mảnh ghép cuối cùng. Có thể sự trì trệ hoặc thiếu tập trung đang ngăn bạn hoàn thành sứ mệnh của mình.",
+        },
+
+        /* ================= CUPS (BỘ CỐC - CẢM XÚC) ================= */
+        {
+          name: "Ace of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/3/36/Cups01.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Một dòng thác tình yêu và cảm xúc mới đang tràn về. Hãy mở rộng trái tim để đón nhận những kết nối tinh thần sâu sắc hoặc một nguồn cảm hứng sáng tạo mãnh liệt.",
+          meaning_rev:
+            "Cảm xúc bị dồn nén hoặc một tình yêu đơn phương khiến bạn mệt mỏi. Trái tim bạn đang đóng cửa vì những tổn thương cũ, hãy học cách yêu thương chính mình trước.",
+        },
+        {
+          name: "Two of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/f/f8/Cups02.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự hòa hợp và kết nối tuyệt vời giữa hai cá thể. Đây là lá bài của sự thấu hiểu, tình yêu đôi lứa hoặc một mối quan hệ đối tác bền chặt dựa trên sự tôn trọng lẫn nhau.",
+          meaning_rev:
+            "Sự rạn nứt trong giao tiếp hoặc mất cân bằng trong tình cảm. Một bên đang cho đi quá nhiều hoặc sự thiếu tin tưởng đang đẩy hai tâm hồn ra xa nhau.",
+        },
+        {
+          name: "Three of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/7/7a/Cups03.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Thời điểm của sự ăn mừng, tình bạn và những cuộc vui cộng đồng. Hãy chia sẻ niềm vui của bạn với những người thân thiết, họ chính là nguồn sức mạnh của bạn.",
+          meaning_rev:
+            "Tiệc tùng quá đà dẫn đến bỏ bê bản thân hoặc sự xuất hiện của 'người thứ ba' gây xáo trộn. Có thể bạn đang cảm thấy lạc lõng ngay trong chính nhóm bạn của mình.",
+        },
+        {
+          name: "Four of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/3/35/Cups04.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Bạn đang quá tập trung vào những gì mình thiếu mà bỏ qua món quà quý giá ngay trước mắt. Sự thờ ơ và chán nản có thể khiến bạn bỏ lỡ những cơ hội tuyệt vời.",
+          meaning_rev:
+            "Sau một thời gian trầm tư, bạn bắt đầu mở lòng trở lại. Bạn sẵn sàng đứng dậy và nắm lấy những cơ hội mới thay vì tiếp tục gặm nhấm nỗi buồn.",
+        },
+        {
+          name: "Five of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/d/d7/Cups05.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Nỗi đau mất mát đang bao trùm lấy bạn. Nhưng hãy nhìn kìa, vẫn còn những chiếc cốc chưa đổ ở phía sau. Đừng để quá khứ che khuất đi những gì bạn vẫn còn sở hữu.",
+          meaning_rev:
+            "Sự chấp nhận và chữa lành. Bạn bắt đầu nhận ra rằng u sầu không giải quyết được gì và sẵn sàng quay lưng lại với nỗi đau để tìm kiếm niềm hy vọng mới.",
+        },
+        {
+          name: "Six of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/1/17/Cups06.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Hoài niệm về những kỷ niệm đẹp đẽ trong quá khứ hoặc sự xuất hiện của một người bạn cũ. Hãy để sự hồn nhiên và thuần khiết của trẻ thơ dẫn lối cho bạn lúc này.",
+          meaning_rev:
+            "Bạn đang sống quá nhiều trong quá khứ và từ chối đối mặt với thực tại. Sự bám víu vào những thứ cũ kỹ đang ngăn cản sự trưởng thành của bạn.",
+        },
+        {
+          name: "Seven of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/a/ae/Cups07.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Quá nhiều lựa chọn khiến bạn choáng ngợp và dễ rơi vào ảo tưởng. Hãy tỉnh táo phân biệt đâu là giá trị thực và đâu chỉ là những bóng ma do ham muốn tạo ra.",
+          meaning_rev:
+            "Màn sương mù ảo giác đang tan biến. Bạn đã đủ tỉnh táo để đưa ra lựa chọn thực tế và bắt đầu hành động thay vì chỉ nằm mơ giữa ban ngày.",
+        },
+        {
+          name: "Eight of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/6/60/Cups08.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Dũng cảm rời bỏ những gì không còn mang lại ý nghĩa tinh thần cho bạn. Một hành trình tìm kiếm tâm linh mới đang bắt đầu, dù có chút buồn bã nhưng là cần thiết.",
+          meaning_rev:
+            "Bạn đang phân vân giữa việc đi hay ở, hoặc sợ hãi việc phải bắt đầu lại từ đầu. Đừng vì sự an toàn giả tạo mà từ bỏ tiếng gọi của linh hồn mình.",
+        },
+        {
+          name: "Nine of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/2/24/Cups09.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Lá bài của sự mãn nguyện và những điều ước thành hiện thực. Bạn đang tận hưởng thành quả của mình với niềm tự hào và sự đủ đầy về cả vật chất lẫn tinh thần.",
+          meaning_rev:
+            "Sự tự mãn, tham lam hoặc cảm giác thiếu vắng dù đã có mọi thứ. Có thể niềm vui của bạn chỉ là bề nổi và thiếu đi sự kết nối thật sự với mọi người.",
+        },
+        {
+          name: "Ten of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/4/44/Cups10.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Hạnh phúc gia đình viên mãn và sự bình yên tuyệt đối. Mọi xung đột đều được giải quyết, thay vào đó là tình yêu vô điều kiện và sự ủng hộ từ những người thân yêu.",
+          meaning_rev:
+            "Sự rạn nứt trong các mối quan hệ gia đình hoặc những giá trị truyền thống bị phá vỡ. Có thể bạn đang cảm thấy không tìm được tiếng nói chung với những người thân nhất.",
+        },
+        {
+          name: "Page of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/a/ad/Cups11.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Một tin nhắn đầy cảm xúc hoặc một ý tưởng sáng tạo độc đáo sắp xuất hiện. Hãy đón nhận thế giới với trái tim nhạy cảm và trí tưởng tượng phong phú như một đứa trẻ.",
+          meaning_rev:
+            "Sự nhạy cảm quá mức dẫn đến hành động trẻ con hoặc những tin tức thất vọng về tình cảm. Hãy cẩn thận đừng để những mơ mộng viển vông làm hỏng đi kế hoạch của bạn.",
+        },
+        {
+          name: "Knight of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/f/fa/Cups12.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Một người mang tin vui về tình cảm hoặc một lời mời lãng mạn. Hãy để trái tim dẫn lối và dấn thân vào những hành trình đầy cảm hứng nhưng cũng cần giữ đôi chân trên mặt đất.",
+          meaning_rev:
+            "Cảm xúc thay đổi thất thường hoặc một người tiếp cận bạn với ý đồ không tốt. Đừng để những lời đường mật và vẻ ngoài hào nhoáng đánh lừa lý trí của bạn.",
+        },
+        {
+          name: "Queen of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/6/62/Cups13.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Hình mẫu của sự thấu cảm, dịu dàng và trực giác nhạy bén. Hãy tin vào tiếng nói bên trong và dùng tình yêu thương để chữa lành cho bản thân và mọi người xung quanh.",
+          meaning_rev:
+            "Sự phụ thuộc cảm xúc quá mức hoặc tâm trạng bất ổn. Bạn có thể đang cảm thấy bị ngộp thở bởi những rắc rối của người khác mà quên đi việc bảo vệ tâm hồn mình.",
+        },
+        {
+          name: "King of Cups",
+          url: "https://upload.wikimedia.org/wikipedia/commons/0/04/Cups14.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Khả năng kiểm soát cảm xúc tuyệt vời và sự thông thái của một người từng trải. Bạn có thể giữ được sự bình tĩnh ngay cả trong tâm bão và đưa ra những lời khuyên sâu sắc.",
+          meaning_rev:
+            "Sự thao túng cảm xúc hoặc tính cách lạnh lùng, vô cảm. Hãy cẩn thận với một người đang dùng sự hiểu biết về tâm lý để kiểm soát bạn cho mục đích cá nhân.",
+        },
+
+        /* ================= PENTACLES (BỘ TIỀN - VẬT CHẤT) ================= */
+        {
+          name: "Ace of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/f/fd/Pents01.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Một hạt giống của sự thịnh vượng đang được gieo xuống. Đây là cơ hội vàng về tài chính, công việc hoặc một khởi đầu vững chắc trong thế giới vật chất.",
+          meaning_rev:
+            "Cơ hội bị bỏ lỡ hoặc sự đầu tư không mang lại kết quả. Đừng quá vội vàng đổ tiền bạc vào những kế hoạch thiếu nền móng vững chắc lúc này.",
+        },
+        {
+          name: "Two of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/9/9f/Pents02.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự thích nghi khéo léo giữa các trách nhiệm khác nhau. Bạn đang nỗ lực cân bằng giữa công việc và cuộc sống, hãy giữ cho mọi thứ luôn được vận động linh hoạt.",
+          meaning_rev:
+            "Sự mất cân bằng nghiêm trọng dẫn đến kiệt sức. Bạn đang cố gắng ôm đồm quá nhiều thứ và có nguy cơ làm đổ vỡ tất cả nếu không biết ưu tiên việc quan trọng.",
+        },
+        {
+          name: "Three of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/4/42/Pents03.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự hợp tác chuyên nghiệp và kỹ năng tuyệt vời. Thành công sẽ đến thông qua việc làm việc nhóm và nỗ lực không ngừng nghỉ để hoàn thiện bản thân.",
+          meaning_rev:
+            "Sự thiếu nỗ lực, kỹ năng kém hoặc mâu thuẫn trong đội ngũ. Bạn cần học cách lắng nghe ý kiến của người khác thay vì chỉ làm theo ý mình.",
+        },
+        {
+          name: "Four of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/3/35/Pents04.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự ổn định tài chính nhưng đi kèm với tâm lý giữ của và sợ hãi thay đổi. Hãy cẩn thận đừng để sự an toàn vật chất trở thành bức tường ngăn cách bạn với thế giới.",
+          meaning_rev:
+            "Sự buông bỏ thói quen tiết kiệm cực đoan hoặc ngược lại là tiêu xài hoang phí. Đã đến lúc học cách để dòng chảy năng lượng và tài chính được lưu thông.",
+        },
+        {
+          name: "Five of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/9/96/Pents05.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Giai đoạn khó khăn về tài chính hoặc cảm giác bị gạt ra ngoài lề xã hội. Hãy nhớ rằng sự giúp đỡ luôn hiện hữu nếu bạn đủ can đảm để nhìn ra xung quanh.",
+          meaning_rev:
+            "Sự hồi phục sau cơn khủng hoảng. Những rắc rối về tiền bạc bắt đầu được giải quyết và bạn tìm thấy một tia sáng hy vọng sau quãng thời gian dài tăm tối.",
+        },
+        {
+          name: "Six of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/a/a6/Pents06.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự hào phóng, từ thiện và sự trao đổi công bằng. Bạn đang ở vị thế có thể giúp đỡ người khác hoặc sắp nhận được phần thưởng xứng đáng cho công sức đã bỏ ra.",
+          meaning_rev:
+            "Sự bất công trong phân chia lợi ích hoặc làm từ thiện với mục đích tư lợi. Hãy cẩn thận với những món nợ tiềm ẩn hoặc sự phụ thuộc vào lòng tốt của người khác.",
+        },
+        {
+          name: "Seven of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/6/6a/Pents07.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự kiên nhẫn và đánh giá lại thành quả. Bạn đã nỗ lực rất nhiều, giờ là lúc tạm dừng lại để xem xét liệu hướng đi hiện tại có thực sự dẫn đến mục tiêu cuối cùng.",
+          meaning_rev:
+            "Sự mất kiên nhẫn dẫn đến bỏ cuộc giữa chừng. Bạn cảm thấy mệt mỏi vì kết quả không đến nhanh như mong đợi, hãy nhớ rằng hoa trái cần thời gian để chín.",
+        },
+        {
+          name: "Eight of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/4/49/Pents08.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự chăm chỉ miệt mài và rèn luyện tay nghề. Hãy tập trung vào từng chi tiết nhỏ nhất trong công việc, sự kiên trì của bạn sẽ được đền đáp bằng sự hoàn hảo.",
+          meaning_rev:
+            "Sự lười biếng, thiếu tập trung hoặc quá sa đà vào chủ nghĩa hoàn hảo mà quên đi bức tranh lớn. Hãy tìm lại niềm đam mê trong những gì bạn đang thực hiện.",
+        },
+        {
+          name: "Nine of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/f/f0/Pents09.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự độc lập tài chính, quý phái và thành công nhờ tự lực. Bạn đang tận hưởng một cuộc sống sung túc và an nhiên trong khu vườn do chính tay mình tạo dựng.",
+          meaning_rev:
+            "Sự phụ thuộc vào người khác hoặc thói quen tiêu xài vượt quá khả năng để giữ vẻ hào nhoáng. Hãy xem lại giá trị thực sự đằng sau những thứ vật chất bạn sở hữu.",
+        },
+        {
+          name: "Ten of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/4/42/Pents10.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự thịnh vượng lâu bền, di sản và sự ổn định gia tộc. Đây là kết quả cuối cùng của mọi nỗ lực vật chất, mang lại sự an tâm cho nhiều thế hệ mai sau.",
+          meaning_rev:
+            "Sự sụp đổ của nền tảng tài chính gia đình hoặc tranh chấp về thừa kế. Có thể bạn đang đạt được thành công vật chất nhưng lại đánh mất đi sự gắn kết tâm hồn.",
+        },
+        {
+          name: "Page of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/e/ec/Pents11.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Một kế hoạch kinh doanh mới hoặc một cơ hội học tập hứa hẹn. Hãy tiếp cận mọi thứ với thái độ thực tiễn, ham học hỏi và sự cẩn trọng cần thiết.",
+          meaning_rev:
+            "Sự thiếu thực tế, trì trệ hoặc bỏ lỡ cơ hội vì không có kế hoạch cụ thể. Đừng chỉ mải mê suy nghĩ về tiền bạc mà quên đi việc bắt tay vào hành động thực tế.",
+        },
+        {
+          name: "Knight of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/d/d5/Pents12.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Hình mẫu của sự tận tụy, trách nhiệm và kiên trì. Dù tốc độ có thể chậm, nhưng sự ổn định và đáng tin cậy của bạn chắc chắn sẽ dẫn đến thành công bền vững.",
+          meaning_rev:
+            "Sự bảo thủ, lười biếng hoặc quá cứng nhắc trong quy trình. Bạn đang bị mắc kẹt trong vòng lặp nhàm chán và thiếu đi sự đột phá cần thiết để phát triển.",
+        },
+        {
+          name: "Queen of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/8/88/Pents13.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Người quản lý tài ba với trái tim ấm áp. Hãy kết hợp giữa trí tuệ thực tế và sự nuôi dưỡng để tạo ra một môi trường an toàn và thịnh vượng cho bản thân và gia đình.",
+          meaning_rev:
+            "Sự mất cân bằng giữa công việc và gia đình hoặc thói quen quá nuông chiều bản thân. Đừng để những lo toan vật chất làm bạn trở nên khô khan và ích kỷ.",
+        },
+        {
+          name: "King of Pentacles",
+          url: "https://upload.wikimedia.org/wikipedia/commons/1/1c/Pents14.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự thành đạt tột bậc, quyền lực và sự giàu có vững chắc. Bạn là người nắm giữ vận mệnh trong tay và có khả năng biến mọi ý tưởng thành vàng mười.",
+          meaning_rev:
+            "Sự tham lam, thực dụng và lạnh lùng. Bạn có thể đang quá coi trọng tiền bạc mà đánh mất đi những giá trị đạo đức và sự thấu cảm với những người xung quanh.",
+        },
+
+        /* ================= SWORDS (BỘ KIẾM - TRÍ TUỆ) ================= */
+        {
+          name: "Ace of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/1/1a/Swords01.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Một tia sáng trí tuệ đột phá và sự thấu suốt tuyệt đối. Hãy dùng lý trí sắc bén để cắt đứt mọi nhầm lẫn và đối mặt với sự thật dù nó có đau lòng.",
+          meaning_rev:
+            "Sự nhầm lẫn, hỗn loạn hoặc lạm dụng trí tuệ để gây tổn thương. Một quyết định sai lầm có thể dẫn đến những hậu quả tai hại, hãy suy nghĩ thật kỹ trước khi phát ngôn.",
+        },
+        {
+          name: "Two of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/9/9e/Swords02.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự bế tắc trong suy nghĩ hoặc việc cố tình nhắm mắt làm ngơ trước thực tại. Bạn đang đứng trước hai lựa chọn khó khăn và chưa sẵn sàng để đối mặt với chúng.",
+          meaning_rev:
+            "Bức màn bị gỡ bỏ, bạn không thể tiếp tục trốn tránh. Đây là lúc phải đưa ra quyết định dù nó mang lại sự xáo trộn, vì sự bế tắc kéo dài chỉ khiến bạn mệt mỏi hơn.",
+        },
+        {
+          name: "Three of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/0/02/Swords03.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Nỗi đau buồn, sự phản bội hoặc cảm giác tan vỡ trái tim. Hãy cho phép mình được khóc, nhưng hãy nhớ rằng nỗi đau chính là bài học giúp bạn trưởng thành hơn.",
+          meaning_rev:
+            "Quá trình chữa lành bắt đầu. Những tổn thương cũ đang dần nguôi ngoai và bạn sẵn sàng mở lòng trở lại, tha thứ cho quá khứ để đón nhận những điều tốt đẹp hơn.",
+        },
+        {
+          name: "Four of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/b/bf/Swords04.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Tạm dừng mọi hoạt động để nghỉ ngơi và hồi phục năng lượng. Hãy dành thời gian tĩnh tâm và rút lui khỏi những xung đột để làm mới trí tuệ của mình.",
+          meaning_rev:
+            "Sự bồn chồn, mất ngủ hoặc bị ép buộc phải quay lại với guồng quay công việc khi chưa sẵn sàng. Bạn cần học cách lắng nghe nhu cầu nghỉ ngơi của cơ thể và tâm trí.",
+        },
+        {
+          name: "Five of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/2/23/Swords05.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Một chiến thắng giả tạo để lại dư vị cay đắng. Bạn có thể thắng được cuộc tranh luận nhưng lại đánh mất đi sự tôn trọng và tình cảm từ những người xung quanh.",
+          meaning_rev:
+            "Sự hòa giải và kết thúc những xung đột vô ích. Bạn nhận ra rằng việc đúng sai không quan trọng bằng sự bình yên và sẵn sàng nhượng bộ để duy trì mối quan hệ.",
+        },
+        {
+          name: "Six of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/2/29/Swords06.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Hành trình rời xa những rắc rối để tìm đến một vùng đất bình yên hơn. Dù quá trình chuyển giao có thể mang theo nỗi buồn, nhưng tương lai sẽ tươi sáng hơn.",
+          meaning_rev:
+            "Bạn đang cố gắng chạy trốn khỏi vấn đề mà không giải quyết chúng, hoặc hành trình mới đang gặp phải những trở ngại không mong muốn khiến bạn muốn quay đầu.",
+        },
+        {
+          name: "Seven of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/3/34/Swords07.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự lén lút, né tránh hoặc chiến thuật không chính thống. Có thể bạn đang cố gắng đạt được mục đích bằng con đường tắt hoặc có ai đó đang không thành thật với bạn.",
+          meaning_rev:
+            "Sự thú nhận và gỡ bỏ những lừa dối. Những hành động mờ ám bắt đầu bị phơi bày và bạn cảm thấy cần phải đối diện trực tiếp với vấn đề thay vì tiếp tục trốn tránh.",
+        },
+        {
+          name: "Eight of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/a/a7/Swords08.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Cảm giác bị giam cầm và bất lực trước hoàn cảnh. Nhưng hãy nhìn kỹ lại, bạn không hề bị khóa chặt, những thanh kiếm chỉ là nỗi sợ do chính trí não bạn tạo ra.",
+          meaning_rev:
+            "Sự giải phóng và thức tỉnh. Bạn bắt đầu nhận ra mình hoàn toàn có sức mạnh để tự cởi trói và thoát khỏi những giới hạn định kiến mà mình tự đặt ra lâu nay.",
+        },
+        {
+          name: "Nine of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/2/2f/Swords09.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Những cơn ác mộng, sự lo âu tột độ và cảm giác tội lỗi đang hành hạ bạn. Đừng giữ những nỗi sợ đó cho riêng mình, hãy chia sẻ để thấy mọi chuyện không tệ như bạn tưởng.",
+          meaning_rev:
+            "Ánh sáng ban mai bắt đầu xua tan bóng tối của lo âu. Bạn đang học cách kiểm soát suy nghĩ tiêu cực và nhận ra rằng hầu hết những gì bạn lo lắng đều không xảy ra.",
+        },
+        {
+          name: "Ten of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/d/d4/Swords10.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự thất bại hoàn toàn hoặc một kết thúc đau đớn không thể cứu vãn. Nhưng lá bài này cũng mang thông điệp tích cực duy nhất: Đây là điểm cực thấp, mọi thứ chỉ có thể tốt hơn từ đây.",
+          meaning_rev:
+            "Sự hồi sinh sau thảm họa. Bạn đã đi qua vùng tối nhất của cuộc đời và bắt đầu thu nhặt những mảnh vỡ để xây dựng lại tất cả với một trí tuệ sắc sảo hơn.",
+        },
+        {
+          name: "Page of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/4/4c/Swords11.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Một tâm trí tò mò, ham học hỏi và sẵn sàng đối mặt với thử thách. Hãy cảnh giác với mọi thông tin và dùng sự nhạy bén của mình để bảo vệ quan điểm cá nhân.",
+          meaning_rev:
+            "Sự thị phi, nói xấu sau lưng hoặc thái độ phòng thủ thái quá. Đừng quá soi mói những sai lầm của người khác mà quên đi việc hoàn thiện bản thân mình.",
+        },
+        {
+          name: "Knight of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/b/b0/Swords12.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Hành động nhanh chóng, quyết liệt và đầy tham vọng. Bạn đang lao về phía trước với sức mạnh của trí tuệ, nhưng hãy cẩn thận đừng chà đạp lên cảm xúc của người khác.",
+          meaning_rev:
+            "Sự vội vã dẫn đến sai lầm hoặc tính cách hung hăng, bất cẩn. Bạn đang hành động mà không suy nghĩ đến hậu quả, hãy giảm tốc độ trước khi gây ra thảm họa.",
+        },
+        {
+          name: "Queen of Swords",
+          url: "https://upload.wikimedia.org/wikipedia/commons/d/d4/Swords13.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Biểu tượng của lý trí lạnh lùng, công bằng và sự trung thực tuyệt đối. Hãy gạt bỏ cảm xúc sang một bên để đưa ra những phán quyết chính xác dựa trên sự thật khách quan.",
+          meaning_rev:
+            "Sự cay độc, lạnh lùng quá mức hoặc một người đang dùng trí tuệ để chèn ép cảm xúc của bạn. Hãy cẩn thận đừng để sự thông minh biến mình thành kẻ cô độc.",
+        },
+        {
+          name: "King of Swords",
+          url: "https://kind.wikimedia.org/wikipedia/commons/3/33/Swords14.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Người nắm giữ luật pháp và sự công bằng. Bạn có khả năng lãnh đạo bằng trí tuệ, sự kỷ luật và tầm nhìn sâu rộng. Hãy hành động một cách minh bạch và liêm chính.",
+          meaning_rev:
+            "Sự lạm quyền, độc đoán hoặc thao túng luật lệ. Một người đang dùng vị thế của mình để áp đặt những quan điểm sai trái lên người khác một cách khắc nghiệt.",
+        },
+
+        /* ================= WANDS (BỘ GẬY - ĐAM MÊ) ================= */
+        {
+          name: "Ace of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/1/11/Wands01.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Một ngọn lửa đam mê và cảm hứng mới đang bùng cháy. Đây là thời điểm vàng để bắt đầu những dự án mới đầy sáng tạo và nhiệt huyết, hãy hành động ngay lập tức.",
+          meaning_rev:
+            "Sự thiếu nhiệt huyết hoặc một dự án bị trì hoãn ngay từ khi bắt đầu. Ngọn lửa của bạn đang lụi tàn vì thiếu niềm tin hoặc sự chuẩn bị không chu đáo.",
+        },
+        {
+          name: "Two of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/c/c8/Wands02.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Bạn đang đứng trước ngưỡng cửa của sự mở rộng. Hãy lập kế hoạch dài hạn và can đảm bước ra khỏi vùng an toàn để khám phá những chân trời mới đầy hứa hẹn.",
+          meaning_rev:
+            "Sự do dự và nỗi sợ hãi thế giới bên ngoài kìm hãm bạn. Bạn có tầm nhìn nhưng lại thiếu đi sự dũng cảm để thực hiện những bước đi đầu tiên cho tương lai.",
+        },
+        {
+          name: "Three of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/b/b3/Wands03.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự tự tin và tầm nhìn xa trông rộng. Thành quả đầu tiên đã xuất hiện, giờ là lúc mở rộng quy mô và tin tưởng vào khả năng lãnh đạo thiên bẩm của bản thân.",
+          meaning_rev:
+            "Sự thất vọng vì kết quả không như ý hoặc những trở ngại bất ngờ trong kinh doanh. Có lẽ bạn đã quá lạc quan mà quên đi việc dự phòng cho những rủi ro.",
+        },
+        {
+          name: "Four of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/a/a4/Wands04.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Lá bài của sự thành công, gắn kết và những tin vui trong cuộc sống. Hãy tận hưởng niềm vui bên người thân và ăn mừng cho những cột mốc quan trọng bạn đã đạt được.",
+          meaning_rev:
+            "Sự bất ổn trong gia đình hoặc cảm giác chiến thắng không trọn vẹn. Những xáo trộn nhỏ có thể làm hỏng bầu không khí vui vẻ, hãy tập trung vào sự hòa hợp.",
+        },
+        {
+          name: "Five of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/9/9d/Wands05.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự cạnh tranh gay gắt và xung đột ý kiến. Hãy coi đây là cơ hội để rèn luyện bản lĩnh và khẳng định vị thế cá nhân thông qua những thử thách cam go này.",
+          meaning_rev:
+            "Sự kết thúc của những tranh cãi vô ích. Bạn bắt đầu tìm thấy sự đồng điệu với mọi người hoặc chọn cách rút lui để giữ lấy sự bình yên cho tâm hồn mình.",
+        },
+        {
+          name: "Six of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/3/3b/Wands06.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Vinh quang và sự công nhận từ cộng đồng. Bạn đang trở về trong tư thế của một người chiến thắng, hãy tự hào về những nỗ lực phi thường mình đã bỏ ra.",
+          meaning_rev:
+            "Sự kiêu ngạo quá mức hoặc nỗi sợ hãi thất bại trước công chúng. Có thể bạn đang cảm thấy mình không xứng đáng với những lời khen ngợi hiện tại.",
+        },
+        {
+          name: "Seven of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/0/0e/Wands07.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự kiên định bảo vệ quan điểm trước những áp lực bên ngoài. Dù bị tấn công, bạn vẫn giữ được ưu thế nhờ niềm tin sắt đá và sự chuẩn bị kỹ lưỡng.",
+          meaning_rev:
+            "Sự kiệt sức vì phải đối đầu quá nhiều hoặc cảm giác bị áp đảo bởi số đông. Bạn đang đánh mất đi vị thế của mình vì sự do dự và thiếu quyết đoán.",
+        },
+        {
+          name: "Eight of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/6/6b/Wands08.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Mọi thứ đang diễn ra với tốc độ cực nhanh. Những tin tức tích cực và sự thay đổi đột ngột sẽ đưa bạn đến đích sớm hơn mong đợi, hãy sẵn sàng bắt kịp nhịp độ.",
+          meaning_rev:
+            "Sự trì trệ kéo dài hoặc những hành động vội vàng gây ra sai lầm. Bạn có thể đang bị choáng ngợp bởi lượng thông tin quá lớn và không biết phải bắt đầu từ đâu.",
+        },
+        {
+          name: "Nine of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/4/4d/Wands09.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Dù mệt mỏi và mang trên mình những vết sẹo, bạn vẫn đứng vững. Đây là thử thách cuối cùng trước khi chạm tay vào vinh quang, đừng bỏ cuộc vào lúc này.",
+          meaning_rev:
+            "Sự kiệt sức hoàn toàn và thói quen phòng thủ cực đoan. Bạn đang nhìn đâu cũng thấy kẻ thù và quá ám ảnh với việc bảo vệ bản thân mà quên mất mục tiêu ban đầu.",
+        },
+        {
+          name: "Ten of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/0/0b/Wands10.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Bạn đang gồng gánh quá nhiều trách nhiệm trên đôi vai của mình. Hãy học cách chia sẻ gánh nặng hoặc buông bỏ những thứ không cần thiết để tránh bị kiệt sức.",
+          meaning_rev:
+            "Sự giải phóng khỏi những gánh nặng. Bạn nhận ra mình không thể làm tất cả một mình và sẵn sàng buông tay để tìm kiếm sự hỗ trợ, lấy lại sự cân bằng cho cuộc sống.",
+        },
+        {
+          name: "Page of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/6/6a/Wands11.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Một tâm hồn khao khát phiêu lưu và những ý tưởng mới mẻ đầy hứa hẹn. Hãy đón nhận những tin tức tích cực và sẵn sàng dấn thân vào những hành trình đầy cảm hứng.",
+          meaning_rev:
+            "Sự thiếu kiên nhẫn dẫn đến những tin tức gây thất vọng hoặc hành động bốc đồng thiếu suy nghĩ. Đừng để lòng nhiệt huyết nhất thời làm bạn bỏ lỡ những mục tiêu quan trọng.",
+        },
+        {
+          name: "Knight of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/1/16/Wands12.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Hành động liều lĩnh, năng động và đầy đam mê. Bạn có khả năng truyền cảm hứng cho người khác nhưng cần cẩn thận đừng để ngọn lửa đam mê thiêu cháy tất cả.",
+          meaning_rev:
+            "Sự nóng nảy, hung hăng hoặc những dự án bị bỏ dở giữa chừng vì thiếu kiên nhẫn. Bạn đang hành động theo cảm tính và dễ dàng bỏ cuộc khi gặp phải khó khăn đầu tiên.",
+        },
+        {
+          name: "Queen of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/0/0d/Wands13.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Sự tự tin rạng ngời và khả năng thu hút mọi ánh nhìn. Hãy lan tỏa năng lượng tích cực, sự ấm áp và lòng dũng cảm của mình để truyền cảm hứng cho thế giới xung quanh.",
+          meaning_rev:
+            "Sự ghen tuông, ích kỷ hoặc thói quen thao túng người khác bằng sự quyến rũ. Bạn có thể đang cảm thấy bất an và cố gắng áp đặt quyền lực lên những người thân thiết.",
+        },
+        {
+          name: "King of Wands",
+          url: "https://upload.wikimedia.org/wikipedia/commons/c/ce/Wands14.jpg",
+          arcana: "minor",
+          meaning_up:
+            "Nhà lãnh đạo có tầm nhìn xa trông rộng và đầy quyền uy. Bạn có khả năng biến những ý tưởng táo bạo nhất thành hiện thực bằng ý chí mạnh mẽ và sự quyết đoán tuyệt vời.",
+          meaning_rev:
+            "Sự độc tài, nóng tính và thiếu kiên nhẫn với cấp dưới. Bạn có thể đang quá tự phụ vào sức mạnh của mình mà quên đi việc lắng nghe những ý kiến đóng góp từ người khác.",
+        },
+      ];
+
+      // --- CẤU HÌNH FINAL ---
+      const CONFIG = {
+        cardCount: TAROT_DATA.length,
+        radius: 5.5,
+        cardWidth: 1.4,
+        cardHeight: 2.4,
+        inspectPos: { x: 0, y: 0, z: 3.8 },
+        inspectScale: 0.5,
+        storageScale: 0.09,
+        storageZ: 3.5,
+        storeMarginX: 0.1,
+        storeMarginTop: 1.1,
+        storeGapY: 0.25,
+      };
+
+      let scene, camera, renderer, cardGroup, textureLoader;
+      let raycaster, mouse;
+      let starFieldMesh;
+      let explosions = [];
+      let storedCards = [];
+      let inspectingCard = null;
+      let isGameActive = true;
+      let particleTexture;
+
+      let handX = 0.5;
+      let isPinching = false;
+      let cursorPosition = { x: 0, y: 0 };
+      let rotationSpeed = 0.002;
+
+      function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [array[i], array[j]] = [array[j], array[i]];
+        }
+      }
+
+      // --- TẠO HẠT MÀU TRẮNG ---
+      function generateParticleTexture() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 64;
+        canvas.height = 64;
+        const ctx = canvas.getContext("2d");
+
+        const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, "rgba(255, 255, 255, 1)"); // Trắng
+        grad.addColorStop(0.4, "rgba(255, 255, 255, 0.5)");
+        grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 64, 64);
+
+        const tex = new THREE.Texture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function init() {
+        const container = document.getElementById("canvas-container");
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x050505, 0.02);
+
+        camera = new THREE.PerspectiveCamera(
+          60,
+          window.innerWidth / window.innerHeight,
+          0.1,
+          100,
+        );
+        camera.position.set(0, 0, 5);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        container.appendChild(renderer.domElement);
+
+        const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambient);
+        const spotLight = new THREE.SpotLight(0xffffff, 2.0);
+        spotLight.position.set(0, 10, 10);
+        scene.add(spotLight);
+
+        textureLoader = new THREE.TextureLoader();
+        particleTexture = generateParticleTexture();
+
+        shuffleArray(TAROT_DATA);
+        createCards();
+        createBackgroundStars();
+
+        raycaster = new THREE.Raycaster();
+        mouse = new THREE.Vector2();
+        document.addEventListener("mousedown", onMouseDown);
+        window.addEventListener("resize", onResize);
+
+        setTimeout(() => {
+          document.getElementById("loading").style.opacity = 0;
+          setTimeout(
+            () => (document.getElementById("loading").style.display = "none"),
+            1500,
+          );
+        }, 2000);
+      }
+
+      function createBackgroundStars() {
+        const starCount = 800;
+        const geo = new THREE.BufferGeometry();
+        const positions = [];
+        const sizes = [];
+        for (let i = 0; i < starCount; i++) {
+          positions.push(
+            (Math.random() - 0.5) * 60,
+            (Math.random() - 0.5) * 40,
+            (Math.random() - 0.5) * 50 - 10,
+          );
+          sizes.push(Math.random() * 0.5 + 0.1);
+        }
+        geo.setAttribute(
+          "position",
+          new THREE.Float32BufferAttribute(positions, 3),
+        );
+        geo.setAttribute("size", new THREE.Float32BufferAttribute(sizes, 1));
+        const sprite = textureLoader.load(
+          "sparkle.png",
+          undefined,
+          undefined,
+          (err) => {},
+        );
+        const mat = new THREE.PointsMaterial({
+          size: 0.8,
+          map: sprite,
+          transparent: true,
+          opacity: 0.9,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          color: 0xffffff,
+        });
+        starFieldMesh = new THREE.Points(geo, mat);
+        scene.add(starFieldMesh);
+      }
+
+      function createCards() {
+        cardGroup = new THREE.Group();
+        scene.add(cardGroup);
+        const geo = new THREE.BoxGeometry(
+          CONFIG.cardWidth,
+          CONFIG.cardHeight,
+          0.02,
+        );
+        const backTex = textureLoader.load(
+          "back.png",
+          undefined,
+          undefined,
+          (err) => {},
+        );
+        const matEdge = new THREE.MeshStandardMaterial({
+          color: 0xd4af37,
+          metalness: 0.8,
+          roughness: 0.2,
+        });
+
+        TAROT_DATA.forEach((data, i) => {
+          const frontTex = textureLoader.load(data.url);
+          const matFront = new THREE.MeshStandardMaterial({ map: frontTex });
+          const matBack = new THREE.MeshStandardMaterial({
+            map: backTex,
+            color: 0xffffff,
+          });
+          const materials = [
+            matEdge,
+            matEdge,
+            matEdge,
+            matEdge,
+            matBack,
+            matFront,
+          ];
+          const card = new THREE.Mesh(geo, materials);
+
+          const angle = (i / CONFIG.cardCount) * Math.PI * 2;
+          card.position.set(
+            Math.sin(angle) * CONFIG.radius,
+            0,
+            Math.cos(angle) * CONFIG.radius,
+          );
+          card.lookAt(0, 0, 0);
+          card.userData = { id: i, data: data, isPicked: false };
+          cardGroup.add(card);
+        });
+      }
+
+      // --- HIỆU ỨNG NỔ HẠT (Bé, Chậm, Trắng) ---
+      function createExplosion(position) {
+        const particleCount = 150;
+        const geo = new THREE.BufferGeometry();
+        const positions = [];
+        const velocities = [];
+        const sizes = [];
+
+        for (let i = 0; i < particleCount; i++) {
+          positions.push(position.x, position.y, position.z);
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+
+          const speed = Math.random() * 0.03 + 0.01;
+
+          velocities.push(
+            speed * Math.sin(phi) * Math.cos(theta),
+            speed * Math.sin(phi) * Math.sin(theta),
+            speed * Math.cos(phi),
+          );
+
+          sizes.push(Math.random() * 0.15 + 0.05);
+        }
+
+        geo.setAttribute(
+          "position",
+          new THREE.Float32BufferAttribute(positions, 3),
+        );
+        geo.setAttribute("size", new THREE.Float32BufferAttribute(sizes, 1));
+
+        const mat = new THREE.PointsMaterial({
+          size: 0.2,
+          map: particleTexture,
+          transparent: true,
+          opacity: 0.9,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          color: 0xffffff,
+        });
+
+        const points = new THREE.Points(geo, mat);
+        scene.add(points);
+        explosions.push({ mesh: points, velocities: velocities, age: 0 });
+      }
+
+      function updateExplosions() {
+        for (let i = explosions.length - 1; i >= 0; i--) {
+          const ex = explosions[i];
+          const positions = ex.mesh.geometry.attributes.position.array;
+          ex.age += 1;
+          for (let j = 0; j < ex.velocities.length / 3; j++) {
+            positions[j * 3] += ex.velocities[j * 3];
+            positions[j * 3 + 1] += ex.velocities[j * 3 + 1];
+            positions[j * 3 + 2] += ex.velocities[j * 3 + 2];
+          }
+          ex.mesh.geometry.attributes.position.needsUpdate = true;
+          ex.mesh.material.opacity = 1 - ex.age / 60;
+          ex.mesh.scale.setScalar(1 + ex.age * 0.01);
+          if (ex.age > 60) {
+            scene.remove(ex.mesh);
+            ex.mesh.geometry.dispose();
+            explosions.splice(i, 1);
+          }
+        }
+      }
+
+      function updateCounter() {
+        document.getElementById("counter").innerText =
+          `${storedCards.length} / 3`;
+        if (storedCards.length === 3) {
+          document.getElementById("guide-text").innerText =
+            "Định mệnh đã an bài...";
+          setTimeout(revealReading, 2000);
+        }
+      }
+
+      function pickCard(card) {
+        if (inspectingCard || storedCards.length >= 3 || card.userData.isPicked)
+          return;
+        card.userData.isPicked = true;
+        inspectingCard = card;
+        // Xác định lá bài xuôi hay ngược (50% xác suất)
+        card.userData.isReversed = Math.random() < 0.5;
+        scene.attach(card);
+
+        new TWEEN.Tween(card.position)
+          .to(CONFIG.inspectPos, 1000)
+          .easing(TWEEN.Easing.Cubic.Out)
+          .start();
+        // Nếu isReversed là true, xoay thêm 180 độ (Math.PI) quanh trục Z
+        const targetRotationZ = card.userData.isReversed ? Math.PI : 0;
+        new TWEEN.Tween(card.rotation)
+          .to(
+            {
+              x: 0,
+              y: Math.PI,
+              z: targetRotationZ,
+            },
+            1000,
+          )
+          .easing(TWEEN.Easing.Back.Out)
+          .start();
+
+        const targetScale = CONFIG.inspectScale;
+        new TWEEN.Tween(card.scale)
+          .to({ x: targetScale, y: targetScale, z: targetScale }, 1000)
+          .onComplete(() => {
+            setTimeout(() => {
+              createExplosion(card.position);
+              setTimeout(storeCard, 100);
+            }, 1500);
+          })
+          .start();
+      }
+
+      function getSafeVerticalLeftPosition(index) {
+        const dist = camera.position.z - CONFIG.storageZ;
+        const vFOV = THREE.MathUtils.degToRad(camera.fov);
+        const visibleHeight = 2 * Math.tan(vFOV / 2) * dist;
+        const visibleWidth = visibleHeight * camera.aspect;
+
+        const leftEdge = -visibleWidth / 2;
+        const topEdge = visibleHeight / 2;
+
+        const x = leftEdge + CONFIG.storeMarginX;
+        const y = topEdge - CONFIG.storeMarginTop - index * CONFIG.storeGapY;
+
+        return { x, y, z: CONFIG.storageZ };
+      }
+
+      function storeCard() {
+        if (!inspectingCard) return;
+        const card = inspectingCard;
+        storedCards.push(card);
+        inspectingCard = null;
+        const index = storedCards.length - 1;
+
+        const pos = getSafeVerticalLeftPosition(index);
+        const scale = CONFIG.storageScale;
+
+        new TWEEN.Tween(card.position)
+          .to({ x: pos.x, y: pos.y, z: pos.z }, 800)
+          .easing(TWEEN.Easing.Exponential.Out)
+          .start();
+        new TWEEN.Tween(card.scale)
+          .to({ x: scale, y: scale, z: scale }, 800)
+          .start();
+
+        updateCounter();
+        repositionStoredCards();
+      }
+
+      function repositionStoredCards() {
+        const scale = CONFIG.storageScale;
+        storedCards.forEach((c, i) => {
+          const pos = getSafeVerticalLeftPosition(i);
+          new TWEEN.Tween(c.position)
+            .to({ x: pos.x, y: pos.y, z: pos.z }, 500)
+            .start();
+          new TWEEN.Tween(c.scale)
+            .to({ x: scale, y: scale, z: scale }, 500)
+            .start();
+        });
+      }
+
+      function getPsychologicalInsight() {
+        const suits = storedCards.map((c) =>
+          c.userData.data.name.split(" ").pop(),
+        );
+        const counts = {};
+        suits.forEach((s) => (counts[s] = (counts[s] || 0) + 1));
+
+        if (counts["Swords"] >= 2)
+          return "Tâm trí bạn đang ở trạng thái 'Overthinking'. Lý trí đang cố gắng xây dựng những kịch bản phòng vệ, nhưng thực tế nó đang tạo ra một nhà tù bằng tư duy.";
+        if (counts["Cups"] >= 2)
+          return "Năng lượng của bạn đang bị chi phối bởi cảm xúc. Bạn có thể đang tìm kiếm sự xoa dịu từ bên ngoài thay vì tự lấp đầy khoảng trống bên trong.";
+        if (counts["Wands"] >= 2)
+          return "Bạn đang bị hối thúc bởi mong muốn khẳng định mình, nhưng hãy cẩn thận kẻo nhiệt huyết nhất thời biến thành sự kiệt sức (burnout).";
+        if (counts["Pentacles"] >= 2)
+          return "Sự an toàn vật chất đang là ưu tiên, nhưng nó cũng cho thấy một nỗi sợ sâu sắc về việc mất kiểm soát đối với những biến động của cuộc sống.";
+        return "Tâm trí bạn đang ở trạng thái quan sát. Đây là lúc bản ngã và trực giác đang tìm cách đối thoại để đưa ra quyết định quan trọng.";
+      }
+
+      function revealReading() {
+        isGameActive = false;
+        document.getElementById("ui-layer").style.pointerEvents = "auto";
+        document.getElementById("guide-text").style.opacity = 0;
+
+        const content = document.getElementById("final-reading");
+
+        // Định nghĩa ngữ cảnh chuyên sâu cho từng vị trí bài
+        const contexts = [
+          {
+            title: "HỆ TƯ DUY (GỐC RỄ)",
+            desc: "Cách những trải nghiệm cũ đã lập trình nên phản ứng hiện tại của bạn.",
+          },
+          {
+            title: "ĐIỂM MÙ (HIỆN TẠI)",
+            desc: "Những gì đang hiện hữu nhưng tâm trí bạn cố tình phớt lờ hoặc né tránh.",
+          },
+          {
+            title: "SỰ CHUYỂN HÓA (HƯỚNG ĐI)",
+            desc: "Kết quả tất yếu nếu bạn dũng cảm thay đổi nhận thức ngay từ bây giờ.",
+          },
+        ];
+
+        let html = `
+              <div style="text-align:center; color:#d4af37; margin-bottom:40px; font-style:italic; font-family:serif; font-size:1.1rem;">
+                  "Hơi thở của vũ trụ đã dẫn dắt bạn đến với những thông điệp này..."
+              </div>
+          `;
+
+        storedCards.forEach((c, i) => {
+          const data = c.userData.data;
+          const isRev = c.userData.isReversed;
+          const title = isRev
+            ? `${data.name} (Năng lượng ngược)`
+            : `${data.name} (Năng lượng xuôi)`;
+          const meaning = isRev ? data.meaning_rev : data.meaning_up;
+
+          html += `
+                  <div class="reading-section" style="margin-bottom: 45px; border-left: 2px solid #d4af37; padding-left: 20px;">
+                      <div style="font-size: 0.75rem; color: #d4af37; letter-spacing: 2px; text-transform: uppercase; font-weight: bold;">
+                          ✦ ${contexts[i].title}
+                      </div>
+                      <p style="color: #888; font-size: 0.85rem; margin-top: 5px; font-style: italic;">${contexts[i].desc}</p>
+                      
+                      <div style="display: flex; gap: 20px; align-items: flex-start; margin-top: 15px;">
+                          <img src="${data.url}" style="width: 100px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.5); ${isRev ? "transform: rotate(180deg);" : ""}">
+                          <div>
+                              <h3 style="margin: 0 0 10px 0; color: #fff; font-family: serif; font-size:1.3rem;">${title}</h3>
+                              <p style="color: #ccc; line-height: 1.6; font-size: 0.95rem; text-align: justify; font-weight: 300;">${meaning}</p>
+                          </div>
+                      </div>
+                  </div>`;
+        });
+
+        // Thêm phần tổng kết cuối cùng
+        const insight = getPsychologicalInsight();
+        const randomAdvice =
+          EXPERT_ADVICES[Math.floor(Math.random() * EXPERT_ADVICES.length)];
+
+        html += `
+              <div class="final-guidance" style="border-top: 1px double #d4af37; margin-top: 50px; padding-top: 30px;">
+                  <div style="font-family: serif; color: #d4af37; font-size: 1rem; margin-bottom: 20px; text-align: center; letter-spacing: 2px;">
+                      ✦ PHÂN TÍCH TIỀM THỨC ✦
+                  </div>
+                  <p style="color: #eee; line-height: 1.8; text-align: justify; font-style: italic; font-size: 0.95rem; background: rgba(255,255,255,0.05); padding: 15px; border-radius: 4px;">
+                      "${insight}"
+                  </p>
+                  <div style="margin-top: 25px; padding: 20px; background: rgba(212, 175, 55, 0.05); border: 1px solid rgba(212, 175, 55, 0.2); border-radius: 4px;">
+                      <span style="color: #d4af37; font-size: 0.75rem; letter-spacing: 1px; font-weight: bold; text-transform: uppercase;">Lời khuyên từ Expert (20 Years Exp):</span>
+                      <p style="margin-top: 10px; color: #ccc; font-size: 0.9rem; line-height: 1.5; font-family: serif;">${randomAdvice}</p>
+                  </div>
+              </div>`;
+
+        content.innerHTML = html;
+        document.getElementById("result-modal").style.display = "block";
+
+        // Kích hoạt hiệu ứng hiện dần (Animation)
+        const sections = document.querySelectorAll(
+          ".reading-section, .final-guidance",
+        );
+        sections.forEach((el, index) => {
+          el.style.opacity = "0";
+          el.style.transform = "translateY(20px)";
+          el.style.transition = "all 1s ease-out";
+          setTimeout(() => {
+            el.style.opacity = "1";
+            el.style.transform = "translateY(0)";
+          }, index * 700);
+        });
+      }
+
+      const EXPERT_ADVICES = [
+        "Hãy quan sát hơi thở và những suy nghĩ lặp đi lặp lại trong 24 giờ tới. Đó là nơi câu trả lời thực sự đang lẩn trốn, không phải ở thế giới bên ngoài.",
+        "Đừng vội vã đưa ra quyết định ngay lúc này. Vũ trụ đang yêu cầu bạn giữ khoảng lặng để các mảnh ghép tự tìm về đúng vị trí của nó.",
+        "Sức mạnh thực sự nằm ở việc chấp nhận những gì bạn không thể thay đổi. Khi bạn buông bỏ sự kiểm soát, bạn sẽ tìm thấy sự tự do.",
+        "Một cơ hội mới sẽ xuất hiện dưới hình thức một lời mời tình cờ. Hãy mở lòng và nói 'Có' với những trải nghiệm nằm ngoài vùng an toàn.",
+        "Hãy chú ý đến những giấc mơ của bạn trong 3 đêm tới. Tiềm thức đang cố gắng gửi một thông điệp quan trọng về hướng đi sắp tới.",
+        "Sự tử tế với chính bản thân là chìa khóa duy nhất lúc này. Đừng khắt khe với những sai lầm cũ, chúng là học phí để bạn trở nên thông tuệ hơn.",
+        "Hãy dọn dẹp không gian sống của bạn. Việc làm sạch môi trường vật chất sẽ giúp luồng năng lượng tích cực lưu thông vào cuộc sống của bạn dễ dàng hơn.",
+      ];
+      function generateFinalMessage() {
+        const insight = getPsychologicalInsight();
+        const randomAdvice =
+          EXPERT_ADVICES[Math.floor(Math.random() * EXPERT_ADVICES.length)];
+        return `
+            <div style="border-top: 1px double #d4af37; margin-top: 50px; padding-top: 30px;">
+                <div style="font-family: serif; color: #d4af37; font-size: 1rem; margin-bottom: 20px; text-align: center; letter-spacing: 2px;">
+                    ✦ PHÂN TÍCH TIỀM THỨC ✦
+                </div>
+                <p style="color: #eee; line-height: 1.8; text-align: justify; font-style: italic; font-size: 0.95rem;">
+                    "${insight} Những lá bài này không xuất hiện để dự báo tai ương, chúng là tấm gương phản chiếu để bạn nhận ra quyền năng tái cấu trúc lại thực tại của chính mình."
+                </p>
+                <div style="margin-top: 25px; padding: 20px; background: rgba(212, 175, 55, 0.05); border: 1px solid rgba(212, 175, 55, 0.2); border-radius: 4px;">
+                    <span style="color: #d4af37; font-size: 0.75rem; letter-spacing: 1px; font-weight: bold;">LỜI KHUYÊN TỪ EXPERT (20 YRS):</span>
+                    <p style="margin-top: 10px; color: #ccc; font-size: 0.9rem; line-height: 1.5;">${randomAdvice}</p>
+                </div>
+            </div>`;
+      }
+
+      function onMouseDown(event) {
+        if (!isGameActive || storedCards.length >= 3) return;
+        mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects(cardGroup.children);
+        if (intersects.length > 0) pickCard(intersects[0].object);
+      }
+
+      function onResults(results) {
+        const cursor = document.getElementById("virtual-cursor");
+        const guide = document.getElementById("guide-text");
+
+        if (
+          results.multiHandLandmarks &&
+          results.multiHandLandmarks.length > 0
+        ) {
+          const lm = results.multiHandLandmarks[0];
+          if (storedCards.length === 0)
+            guide.innerText = "Chụm ngón cái và trỏ để chọn";
+          handX = 1 - lm[9].x;
+          const x = (lm[8].x + lm[4].x) / 2;
+          const y = (lm[8].y + lm[4].y) / 2;
+          const screenX = (1 - x) * window.innerWidth;
+          const screenY = y * window.innerHeight;
+
+          cursor.style.display = "block";
+          cursor.style.left = `${screenX}px`;
+          cursor.style.top = `${screenY}px`;
+
+          cursorPosition.x = (screenX / window.innerWidth) * 2 - 1;
+          cursorPosition.y = -(screenY / window.innerHeight) * 2 + 1;
+
+          const distance = Math.hypot(lm[8].x - lm[4].x, lm[8].y - lm[4].y);
+          const isPinchingNow = distance < 0.08;
+
+          if (isPinchingNow && !isPinching) {
+            cursor.classList.add("pinching");
+            if (isGameActive) {
+              raycaster.setFromCamera(cursorPosition, camera);
+              const intersects = raycaster.intersectObjects(cardGroup.children);
+              if (intersects.length > 0) {
+                pickCard(intersects[0].object);
+              }
+            }
+          } else if (!isPinchingNow) {
+            cursor.classList.remove("pinching");
+          }
+          isPinching = isPinchingNow;
+        } else {
+          cursor.style.display = "none";
+        }
+      }
+
+      function onResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        repositionStoredCards();
+      }
+
+      function animate(time) {
+        requestAnimationFrame(animate);
+        TWEEN.update(time);
+        updateExplosions();
+
+        if (isGameActive) {
+          let targetRotSpeed = 0.001; // Tốc độ mặc định khi đứng yên
+
+          // ĐÃ CẬP NHẬT: Tăng tốc độ quay khi đưa tay sang 2 bên
+          if (handX < 0.4)
+            targetRotSpeed = -0.035; // Bên trái (Nhanh hơn)
+          else if (handX > 0.6) targetRotSpeed = 0.035; // Bên phải (Nhanh hơn)
+
+          rotationSpeed += (targetRotSpeed - rotationSpeed) * 0.05;
+          cardGroup.rotation.y += rotationSpeed;
+
+          cardGroup.children.forEach((c, i) => {
+            if (!c.userData.isPicked)
+              c.position.y = Math.sin(time * 0.0015 + i) * 0.15;
+          });
+        }
+
+        if (starFieldMesh) {
+          starFieldMesh.rotation.y = time * 0.00005;
+          starFieldMesh.material.size = Math.sin(time * 0.002) * 0.1 + 0.9;
+        }
+        renderer.render(scene, camera);
+      }
+
+      init();
+      animate();
+
+      const hands = new Hands({
+        locateFile: (file) =>
+          `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+      });
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5,
+      });
+      hands.onResults(onResults);
+
+      const videoElement = document.getElementById("input-video");
+      const cam = new Camera(videoElement, {
+        onFrame: async () => {
+          await hands.send({ image: videoElement });
+        },
+        width: 640,
+        height: 480,
+      });
+      cam.start();
+    </script>
+  </body>
+</html>
